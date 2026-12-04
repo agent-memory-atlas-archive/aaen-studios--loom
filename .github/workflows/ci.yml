@@ -669,9 +669,10 @@ jobs:
           path: ${{ runner.temp }}/pictures
           if-no-files-found: ignore
 
-  # The iPhone app on sample frames, its unit tests in the simulator and its UI tests
-  # built (ios/README.md, "Testing it" and "Driving it"), on main and on a pull request
-  # that changes the app or what it's built from: macOS runners are the scarce ones.
+  # The iPhone app on sample frames, its unit tests in the simulator, and its UI tests
+  # built with one of them run (ios/README.md, "Testing it" and "Driving it"), on main
+  # and on a pull request that changes the app or what it's built from: macOS runners
+  # are the scarce ones.
   ios:
     name: iphone (macos-latest)
     needs: changes
@@ -710,9 +711,27 @@ jobs:
             -resultBundlePath build/ios/tests.xcresult \
             '-skip-testing:LoomTests/LiveTests/aPieceGoesOnFromWhereItWas()'
 
-      # Built, not run: on this runner they take 15 minutes and three fail (LOO-751).
+      # Built, and only the pinned card's run: on this runner they all take 15 minutes and
+      # three fail (LOO-751).
       - name: UI tests build
         run: xcodebuild build-for-testing -quiet -project ios/Loom.xcodeproj -scheme LoomUI -destination "$SIMULATOR" -derivedDataPath build/ios/dd
+
+      - name: UI test of the pinned card
+        run: |
+          xcodebuild test-without-building -project ios/Loom.xcodeproj -scheme LoomUI -destination "$SIMULATOR" -derivedDataPath build/ios/dd \
+            -resultBundlePath build/ios/ui.xcresult \
+            '-only-testing:LoomUITests/AgentsUITests/testThePinnedCardDrawsItsThread'
+
+      - name: The UI test's screenshots
+        if: always()
+        run: test ! -d build/ios/ui.xcresult || xcrun xcresulttool export attachments --path build/ios/ui.xcresult --output-path build/ios/ui-shots
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ios-ui-shots
+          path: build/ios/ui-shots
+          if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v7
         if: failure()
